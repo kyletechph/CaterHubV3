@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Password, Shell, Submit } from './AuthParts';
+import { GoogleBtn, OrLine, Password, Shell, Submit } from './AuthParts';
 import { useAuth } from '../shared/AuthContext';
-import { msg, run } from '../shared/lib';
+import { msg, needsPhone, run } from '../shared/lib';
 import { sb } from '../shared/supabase';
 // One login for everyone: the account's own role decides where it goes next.
 export function Login() {
@@ -17,9 +17,18 @@ export function Login() {
         onSubmit={run(async (e) => {
           setErr('');
           const f = Object.fromEntries(new FormData(e.target));
-          const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
+          const { data, error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
           if (error) {
+            if (/not confirmed/i.test(error.message)) {
+              nav('/signup', { state: { verifyEmail: f.email.trim() } }); // finish the email code step
+              return;
+            }
             setErr(/invalid/i.test(error.message) ? 'Email or password is incorrect.' : error.message);
+            return;
+          }
+          const u = data.user;
+          if (needsPhone(u)) {
+            nav('/signup'); // email is confirmed, the phone code is still missing
             return;
           }
           const m = await refresh();
@@ -60,6 +69,8 @@ export function Login() {
           </button>
         </div>
         <Submit>Log in</Submit>
+        <OrLine>or</OrLine>
+        <GoogleBtn />
         <p className="small" style={{ marginTop: 26 }}>
           <span className="lnk">New to CaterHub?</span> <Link className="lnk" to="/signup" style={{ marginLeft: 4 }}>
             Create an account

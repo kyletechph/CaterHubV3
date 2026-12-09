@@ -51,30 +51,6 @@ export const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-export const parseTimeRange = (v) => {
-  const [a = '', b = ''] = String(v || '').split('-');
-  return [a.trim(), b.trim()];
-};
-export const joinTimeRange = (from, to) => {
-  const a = String(from || '').trim(),
-    b = String(to || '').trim();
-  return a || b ? `${a}-${b}` : '';
-};
-const fmtTime = (t) => {
-  if (!t || !t.includes(':')) return t;
-  const [h, m] = t.split(':').map(Number);
-  if (isNaN(h) || isNaN(m)) return t;
-  const ap = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 || 12;
-  return `${h12}:${String(m).padStart(2, '0')} ${ap}`;
-};
-export const formatTimeRange = (v) => {
-  const [a, b] = parseTimeRange(v);
-  if (a && b) return `${fmtTime(a)} – ${fmtTime(b)}`;
-  if (a) return `From ${fmtTime(a)}`;
-  if (b) return `Until ${fmtTime(b)}`;
-  return '';
-};
 export const ok = ({ data, error }) => {
   if (error) throw error;
   return data;
@@ -140,39 +116,6 @@ export function useLoad(fn, deps) {
   }, [...deps, n]);
   return { ...s, reload: () => setN((x) => x + 1) };
 }
-export function useUnreadNotes(userId, trigger) {
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (!userId) {
-      setUnread(0);
-      return;
-    }
-    let live = true;
-    const load = () =>
-      sb
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', userId)
-        .eq('is_read', false)
-        .then((r) => live && setUnread(r.count || 0));
-    load();
-    window.addEventListener('caterhub:notes', load);
-    const ch = sb
-      .channel(`notifications:${userId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
-        load,
-      )
-      .subscribe();
-    return () => {
-      live = false;
-      window.removeEventListener('caterhub:notes', load);
-      sb.removeChannel(ch);
-    };
-  }, [userId, trigger]);
-  return unread;
-}
 // Philippine phone numbers. Mobile: 11 digits starting with 09 (also accepts +63 9xx / 639xx). Landline (business only): 0 + area code + number, 10 digits.
 export const cleanPhone = (v) => {
   let d = String(v || '').replace(/[\s\-().]/g, '');
@@ -190,3 +133,17 @@ export const phoneError = (v, { landline = false } = {}) => {
     ? 'Phone number: enter a mobile number (09xx xxx xxxx) or a landline with area code.'
     : 'Phone number: enter a valid mobile number that starts with 09 (09xx xxx xxxx).';
 };
+// +639xxxxxxxxx (E.164), the format SMS providers need. Call only after phoneError() returned ''.
+export const toE164 = (v) => '+63' + cleanPhone(v).slice(1);
+export const maskPhone = (e164) => (e164 || '').replace(/^(\+63)(\d{3})\d{4}(\d{3})$/, '$1 $2 ••• •$3');
+// Throwaway-inbox domains are refused: the email has to be a real mailbox the person owns.
+const DISPOSABLE = ['mailinator.com','guerrillamail.com','10minutemail.com','tempmail.com','temp-mail.org','yopmail.com','trashmail.com','sharklasers.com','getnada.com','dispostable.com','maildrop.cc','throwawaymail.com','fakeinbox.com','mintemail.com','mohmal.com','emailondeck.com','tempmailo.com','moakt.com'];
+export const emailError = (v) => {
+  const e = String(v || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e)) return 'Enter a valid email address.';
+  if (DISPOSABLE.includes(e.split('@')[1])) return 'Please use a real email address, not a temporary one.';
+  return '';
+};
+// An account that still owes its phone code: made by the OTP signup, or created through Google (which has no phone yet).
+// Older email accounts are not affected.
+export const needsPhone = (u) => !!u && !u.phone_confirmed_at && (u.user_metadata?.requires_phone_otp === true || u.app_metadata?.provider === 'google');

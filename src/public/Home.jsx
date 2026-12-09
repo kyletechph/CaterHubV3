@@ -18,7 +18,7 @@ export function Home() {
       ok(
         await sb
           .from('caterer_profiles')
-          .select('caterer_id,business_name,cover_image,logo,event_types,service_areas(area_name),catering_packages(price,price_type,is_active)')
+          .select('*,service_areas(area_name),catering_packages(price,is_active,package_photos(image_url))')
           .eq('status', 'Published')
           .order('business_name'),
       ),
@@ -69,20 +69,21 @@ export function Home() {
           </div>
         </section>
         <form className="search" onSubmit={find}>
-          <label className="sf">
+          <div className="sf">
             <span>Location</span>
             <Combobox
-              name="area"
               key={areas.join()}
+              name="area"
               options={areas}
               defaultValue={areas.includes('Calbayog City') ? 'Calbayog City' : ''}
-              placeholder="Any location"
+              placeholder="Type or pick a location"
+              ariaLabel="Location"
             />
-          </label>
-          <label className="sf">
+          </div>
+          <div className="sf">
             <span>Event type</span>
-            <Combobox name="event" options={events} defaultValue="" placeholder="Choose an occasion" />
-          </label>
+            <Combobox key={events.join()} name="event" options={events} placeholder="Type or pick an event" ariaLabel="Event type" />
+          </div>
           <label className="sf">
             <span>Budget per guest</span>
             <input type="number" name="budget_max" min="0" step="any" placeholder="Type your budget, e.g. 300" aria-label="Budget per guest" />

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { sb } from './supabase';
+import { needsPhone } from './lib';
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
 export function AuthProvider({ children }) {
@@ -11,6 +12,13 @@ export function AuthProvider({ children }) {
       data: { session },
     } = await sb.auth.getSession();
     if (!session) {
+      setMe(null);
+      setReady(true);
+      return null;
+    }
+    // accounts made through the OTP signup are not usable until the phone code is confirmed
+    const u = session.user;
+    if (needsPhone(u)) {
       setMe(null);
       setReady(true);
       return null;
@@ -27,17 +35,6 @@ export function AuthProvider({ children }) {
   }, []);
   useEffect(() => {
     refresh().catch(() => setReady(true));
-    const {
-      data: { subscription },
-    } = sb.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
-        setMe(null);
-        setReady(true);
-      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-        refresh().catch(() => {});
-      }
-    });
-    return () => subscription.unsubscribe();
   }, [refresh]);
   const logout = async () => {
     await sb.auth.signOut();

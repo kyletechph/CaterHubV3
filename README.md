@@ -34,7 +34,9 @@ A caterer directory for Calbayog City. Customers browse caterers, compare packag
    VITE_SUPABASE_ANON_KEY=YOUR_ANON_KEY
 ```
    Use the **anon** key only. Never put the `service_role` key in this app, and never commit `.env`.
-4. In Supabase go to **Authentication → Providers → Email**. Turn off "Confirm email" while testing and turn it back on in production.
+4. In Supabase go to **Authentication → Providers → Email** and keep **Confirm email ON**. Sign-up now needs it (email code).
+   - **Authentication → Emails → Confirm signup**: put `{{ .Token }}` in the template so the email shows the 6-digit code.
+   - **Authentication → Providers → Phone**: enable it and connect an SMS provider (e.g. Twilio). Without one, no SMS can be sent. For testing without credits, add "Test phone numbers and OTPs" in the same screen.
 5. Start the app:
 ```bash
    npm run dev

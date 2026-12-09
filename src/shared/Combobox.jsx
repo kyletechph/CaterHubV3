@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 // Type-or-pick input. Replaces the native <datalist>, whose popup is drawn by the browser
 // (black box under the arrow) and can't be styled. This one opens directly below the field,
 // matches the site design, and still submits through the normal form (it renders a real <input name=...>).
-export default function Combobox({ name, options = [], defaultValue = '', placeholder, maxLength, onChange }) {
+export default function Combobox({ name, options = [], defaultValue = '', placeholder, maxLength, onChange, ariaLabel }) {
   const [value, setValue] = useState(defaultValue || '');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -70,6 +70,7 @@ export default function Combobox({ name, options = [], defaultValue = '', placeh
         placeholder={placeholder}
         maxLength={maxLength}
         autoComplete="off"
+        aria-label={ariaLabel}
         role="combobox"
         aria-expanded={open}
         aria-controls={id}
