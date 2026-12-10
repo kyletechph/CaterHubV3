@@ -17,7 +17,8 @@ export function Signup() {
     [role, setRole] = useState(sp.get('role') === 'owner' ? 'Caterer Owner' : 'Customer'),
     [err, setErr] = useState(''),
     [step, setStep] = useState('form'), // form -> email -> phone
-    [info, setInfo] = useState({ email: '', phone: '' });
+    [google, setGoogle] = useState(false),
+    [info, setInfo] = useState({ email: '', phone: '', name: '' });
   const sendSms = async (phone) => {
     if (firebaseOn) return sendPhoneCode(toE164(phone)); // free real SMS through Firebase
     const { error } = await sb.auth.updateUser({ phone: toE164(phone) });
@@ -49,6 +50,7 @@ export function Signup() {
       const u = session?.user;
       if (needsPhone(u)) {
         const md = u.user_metadata || {};
+        setGoogle(u.app_metadata?.provider === 'google');
         if (md.role) setRole(md.role);
         if (md.phone) {
           setInfo({ email: u.email, phone: md.phone });
@@ -81,6 +83,8 @@ export function Signup() {
           </span>
         </label>
   );
+  // Back from the SMS screens goes to the email step (already confirmed), and Back from there goes to the sign-up form
+  const changeNumber = () => setStep(google ? 'google' : 'email-ok');
   const bar = (
     <div className="steps" aria-hidden="true">
       <i className="on" />
@@ -136,6 +140,11 @@ export function Signup() {
         >
           Send code by SMS
         </button>
+        <p className="small" style={{ marginTop: 18 }}>
+          <button type="button" className="lnk mut" onClick={changeNumber}>
+            Back
+          </button>
+        </p>
       </Shell>
     );
   if (step === 'phone')
@@ -147,6 +156,7 @@ export function Signup() {
           title="Enter the SMS code"
           sentTo={maskPhone(toE164(info.phone))}
           onResend={() => sendSms(info.phone)}
+          onBack={changeNumber}
           onVerify={async (token) => {
             const user = await verifyPhone(token);
             if (user?.app_metadata?.provider === 'google') {
@@ -159,6 +169,87 @@ export function Signup() {
             nav(m?.role === 'Caterer Owner' ? '/owner/pf' : '/caterers');
           }}
         />
+      </Shell>
+    );
+  if (step === 'email-ok')
+    return (
+      <Shell title="Email confirmed" sub="Step 2 of 3">
+        {bar}
+        <p className="mut small" style={{ marginBottom: 18 }}>
+          Your email <b>{info.email}</b> is already confirmed, so no new code is needed here.
+        </p>
+        <button className="btn block" style={{ padding: '14px 22px' }} onClick={() => setStep('phone-send')}>
+          Continue to SMS
+        </button>
+        <p className="small" style={{ marginTop: 18 }}>
+          <button type="button" className="lnk" onClick={() => setStep('phone-change')}>
+            Wrong mobile number? Change it
+          </button>
+        </p>
+        <p className="small" style={{ marginTop: 10 }}>
+          <button
+            type="button"
+            className="lnk mut"
+            onClick={run(async () => {
+              await sb.auth.signOut(); // back to the sign-up form; the saved account can be finished later by logging in
+              await refresh();
+              setStep('form');
+            })}
+          >
+            Back
+          </button>
+        </p>
+        <p className="tiny mut" style={{ marginTop: 12 }}>
+          Going back signs you out. Your account stays saved, and you can log in later to finish the SMS step.
+        </p>
+      </Shell>
+    );
+  if (step === 'phone-change')
+    return (
+      <Shell title="Change your mobile number" sub="Step 3 of 3">
+        {bar}
+        <p className="mut small" style={{ marginBottom: 18 }}>
+          Your email <b>{info.email}</b> is already confirmed. Enter the mobile number that should get the code.
+        </p>
+        <form
+          onSubmit={run(async (e) => {
+            const f = Object.fromEntries(new FormData(e.target));
+            setErr('');
+            const pe = phoneError(f.phone);
+            if (pe) {
+              setErr(pe);
+              return;
+            }
+            const { error } = await sb.auth.updateUser({ phone: firebaseOn ? undefined : toE164(f.phone), data: { phone: cleanPhone(f.phone) } });
+            if (error) throw new Error(/already|registered|taken/i.test(error.message) ? 'This phone number is already used by another account.' : error.message);
+            setInfo({ ...info, phone: cleanPhone(f.phone) });
+            try {
+              if (firebaseOn) await sendPhoneCode(toE164(f.phone));
+              setStep('phone');
+            } catch (e2) {
+              setStep('phone-send');
+              throw e2;
+            }
+          })}
+        >
+          <div className="field">
+            <label className="l" htmlFor="phone">
+              Mobile number *
+            </label>
+            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxxx" maxLength={16} defaultValue={info.phone} required />
+          </div>
+          {err && (
+            <div className="small" role="alert" style={{ color: '#b3261e', marginBottom: 14 }}>
+              {err}
+            </div>
+          )}
+          <Submit>Send code</Submit>
+          <p className="small" style={{ marginTop: 18 }}>
+            <button type="button" className="lnk mut" onClick={() => setStep('email-ok')}>
+              Back
+            </button>
+          </p>
+        </form>
       </Shell>
     );
   if (step === 'google')
@@ -206,7 +297,7 @@ export function Signup() {
             <label className="l" htmlFor="phone">
               Mobile number *
             </label>
-            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxxx" maxLength={16} required />
+            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxxx" maxLength={16} defaultValue={info.phone} required />
             <div className="hint">We will text you a code. It must be a working mobile number with a SIM that can receive SMS.</div>
           </div>
           {consentBox}
@@ -284,7 +375,7 @@ export function Signup() {
             // a session right away means Supabase is not asking for email confirmation
             if (import.meta.env.VITE_DEMO_VERIFY === 'true') {
               // DEMO MODE (local testing only): skip the email code, still ask for the phone code
-              setInfo({ email: f.email.trim(), phone: cleanPhone(f.phone) });
+              setInfo({ email: f.email.trim(), phone: cleanPhone(f.phone), name: f.name.trim() });
               await sendSms(f.phone);
               setStep('phone');
               return;
@@ -293,7 +384,7 @@ export function Signup() {
             setErr('Email verification is turned off on the server. Turn on "Confirm email" in Supabase → Authentication → Providers → Email.');
             return;
           }
-          setInfo({ email: f.email.trim(), phone: cleanPhone(f.phone) });
+          setInfo({ email: f.email.trim(), phone: cleanPhone(f.phone), name: f.name.trim() });
           setStep('email');
         })}
       >
@@ -301,7 +392,7 @@ export function Signup() {
           <label className="l" htmlFor="name">
             Full name *
           </label>
-          <input id="name" name="name" autoComplete="name" placeholder="Juan Dela Cruz" required />
+          <input id="name" name="name" autoComplete="name" placeholder="Juan Dela Cruz" defaultValue={info.name} required />
         </div>
         <div className="field">
           <label className="l" htmlFor="email">

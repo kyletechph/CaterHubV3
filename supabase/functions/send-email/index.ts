@@ -15,7 +15,7 @@ const COPY: Record<string, { subject: string; title: string }> = {
   magiclink: { subject: 'Your CaterHub login code', title: 'Log in to CaterHub' },
   email_change: { subject: 'Confirm your new email', title: 'Confirm your new email' },
   reauthentication: { subject: 'Your CaterHub confirmation code', title: 'Confirm it is you' },
-  invite: { subject: 'You are invited to CaterHub', title: 'Join CaterHub' },
+  invite: { subject: 'You are invited to CaterHub', title: 'Join CaterHub' },git status
 }
 
 const json = (body: unknown, status = 200) =>

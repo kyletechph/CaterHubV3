@@ -1,5 +1,5 @@
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
-import { AuthProvider, Guard } from './shared/AuthContext';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthProvider, Guard, useAuth } from './shared/AuthContext';
 import { configured } from './shared/supabase';
 import { Empty } from './shared/lib';
 import { Footer, Header } from './shared/Header';
@@ -30,6 +30,13 @@ import { Packages } from './owner/Packages';
 import { PackageEditor } from './owner/PackageEditor';
 import { ProfileTab } from './owner/BusinessProfile';
 import { OwnerNotes } from './owner/OwnerNotifications';
+// A Google sign-in that still owes its phone code is sent back to the sign-up steps, from any page
+function FinishSignup() {
+  const { pending } = useAuth(),
+    loc = useLocation();
+  if (pending && loc.pathname !== '/signup') return <Navigate to="/signup" replace />;
+  return null;
+}
 const NotFound = () => (
   <Empty>
     <h3 className="h3">Page not found</h3>
@@ -51,6 +58,7 @@ export default function App() {
   const cust = (el) => <Guard role="Customer">{el}</Guard>;
   return (
     <AuthProvider>
+      <FinishSignup />
       <Lightbox />
       {!workspace && <Header />}
       <Routes>

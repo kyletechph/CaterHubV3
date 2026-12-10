@@ -6,18 +6,21 @@ const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
 export function AuthProvider({ children }) {
   const [me, setMe] = useState(null),
-    [ready, setReady] = useState(false);
+    [ready, setReady] = useState(false),
+    [pending, setPending] = useState(false); // signed in, but the phone code is still missing
   const refresh = useCallback(async () => {
     const {
       data: { session },
     } = await sb.auth.getSession();
     if (!session) {
+      setPending(false);
       setMe(null);
       setReady(true);
       return null;
     }
     // accounts made through the OTP signup are not usable until the phone code is confirmed
     const u = session.user;
+    setPending(needsPhone(u));
     if (needsPhone(u)) {
       setMe(null);
       setReady(true);
@@ -46,7 +49,7 @@ export function AuthProvider({ children }) {
         <p className="mut">Loading…</p>
       </div>
     );
-  return <Ctx.Provider value={{ me, refresh, logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ me, pending, refresh, logout }}>{children}</Ctx.Provider>;
 }
 export function Guard({ role, children }) {
   const { me } = useAuth();
